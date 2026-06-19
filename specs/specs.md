@@ -1,1139 +1,686 @@
 # BOAMP Opportunity Detector — Specifications
 
-## 1. Objective
+## 1. Product Goal
 
-Elements Accelerate (EA) needs a more scalable way to identify public-sector
-business opportunities aligned with its expertise and values. Today, monitoring
-and assessing calls for tenders is a manual and fragmented process. This creates
-a risk that valuable opportunities are missed and requires time to review many
-notices that are not a good fit.
+Build a local POC that helps Elements Accelerate (EA) leadership identify
+high-quality public-sector opportunities from BOAMP.
 
-The objective of this POC is to build an application that retrieves public
-procurement notices from BOAMP and helps EA leadership quickly identify the
-opportunities most relevant to Elements Accelerate.
+EA helps organizations build valuable AI systems while following Elements'
+positive-impact principles. The product must prioritize precision over volume:
+a short list of credible calls is more useful than a broad feed of weak matches.
 
-Elements Accelerate helps organizations build AI systems that generate value
-while adhering to Elements' core principle of positive impact. Elements seeks to
-work with organizations whose activities benefit society.
+The application must let users:
 
-Impact assessment at Elements is handled by a separate initiative named
-Elements Impact. Elements Impact uses a variation of Subjective Well-Being
-(SWB), a framework based on people's reported experience of their own
-well-being, to evaluate impact for this mission.
+1. Review active calls ranked by relevance to EA.
+2. Understand why each call received its score.
+3. Filter results and adjust ranking priorities instantly.
+4. Open a call to inspect its full available details.
+5. Continue to the official BOAMP notice or buyer documents.
 
-This POC must still estimate whether an opportunity appears aligned with
-Elements' positive-impact orientation. This estimate is a preliminary
-BOAMP-based impact proxy, not an Elements Impact assessment. It helps leadership
-prioritize calls for further review but must not claim to measure the actual
-impact that a project will have on people's well-being.
+Success means EA leadership can quickly identify calls worth investigating
+further. The application supports qualification; it does not decide whether EA
+should bid.
 
-The application must:
+### Impact terminology
 
-- Retrieve recent public procurement notices from BOAMP.
-- Evaluate each notice against explicit business, technical, and preliminary
-  impact-relevance criteria.
-- Prioritize precision over volume: a smaller set of strong opportunities is
-  preferable to a large set containing weak matches.
-- Rank the selected opportunities so that the strongest matches appear first.
-- Explain why each opportunity was selected, allowing EA leadership to
-  understand and challenge the result.
-- Present the results in a clear interface suitable for rapid opportunity
-  review and decision-making.
+Elements Impact is Elements' authoritative impact-assessment initiative and uses
+a variation of Subjective Well-Being (SWB).
 
-This specification is the complete implementation brief for the coding agent.
-It must describe the business rules, functional behavior, technical
-architecture, data contracts, interface expectations, and acceptance criteria
-required to build and verify the POC without relying on additional unstated
-context.
+This POC calculates a preliminary `impact_alignment` proxy from BOAMP data. It
+is not an SWB measurement or an Elements Impact assessment. Every impact result
+must be labelled:
 
-The POC is successful when EA leadership can open the application, review a
-short and prioritized list of current BOAMP notices, understand why each notice
-is relevant to EA's expertise and positive-impact orientation, and identify
-credible opportunities worth investigating further. Success is based primarily
-on the quality and explainability of the selected opportunities, not on the
-number of notices returned.
+> Estimation préliminaire — non évalué par Elements Impact
 
-## 2. Business Context
+## 2. Scope
 
-The primary users are EA leadership and, secondarily, members of its business
-development team. They need to decide which public calls deserve further
-investigation without manually reading a large, unfiltered BOAMP feed.
+### In scope
 
-The intended workflow is:
+- Retrieve recent BOAMP calls for tenders.
+- Keep active calls with a confirmed future deadline.
+- Normalize stable BOAMP fields and selected nested details.
+- Deduplicate related or repeated notices.
+- Score expertise fit, impact alignment, actionability, and urgency.
+- Display, filter, sort, and dynamically rerank opportunities.
+- Show score evidence, penalties, concerns, and missing information.
+- Show detailed notice and lot information when available.
+- Optionally enrich a selected opportunity with OpenAI analysis.
+- Link to BOAMP and buyer procurement documents.
+- Handle loading, empty, partial-data, timeout, and error states.
 
-1. Open the dashboard and review a short list of active, ranked calls.
-2. Filter the list or adjust the ranking priorities to reflect the current
-   business-development focus.
-3. Open a promising call and inspect its scope, buyer, deadline, lots, business
-   fit, procurement criteria, and potential concerns.
-4. Follow the source link to BOAMP or the buyer's procurement documents when
-   the opportunity warrants deeper investigation.
+### Out of scope
 
-An opportunity is relevant when it satisfies most of the following conditions:
-
-- It is an active call for tenders with a known future response deadline.
-- Its scope matches EA's ability to deliver consulting, design, implementation,
-  or support services.
-- It concerns one or more of EA's areas of expertise:
-  - AI, generative AI, and agentic systems
-  - Data platforms, data strategy, open data, and data visualization
-  - Digital transformation and digital services
-  - Digital sovereignty, cybersecurity, and responsible technology
-  - Product design, UX, and service design
-  - Change management, training, and human adoption of AI
-- The engagement appears realistically actionable for EA rather than being
-  primarily a hardware purchase, construction project, or unrelated commodity
-  procurement.
-
-BOAMP may identify social or environmental procurement criteria on a notice.
-These fields describe conditions or criteria within the procurement process;
-they are not an Elements Impact assessment and must not be presented as one.
-They may contribute as one signal to the preliminary impact proxy, alongside
-the stated purpose and beneficiaries of the project.
-
-### 2.1 Relationship with Elements Impact
-
-Elements Impact is the authoritative mechanism for evaluating whether a project
-aligns with Elements' impact mission. Its methodology uses a variation of
-Subjective Well-Being (SWB).
-
-For this POC:
-
-- No SWB questionnaire, SWB indicator, or Elements Impact calculation is
-  implemented.
-- The application calculates a clearly labelled `impact_alignment` proxy from
-  the limited information available in BOAMP.
-- The proxy may use explicit procurement criteria and project-purpose signals,
-  but must not infer impact from the buyer's identity alone.
-- The proxy describes apparent alignment and confidence; it does not certify
-  that an opportunity is positively impactful.
-- A future integration may send qualified opportunities to Elements Impact for
-  a separate SWB-based assessment.
-- The interface must display both “Estimation préliminaire” and “Non évalué par
-  Elements Impact” so users understand the distinction.
-
-## 3. Scope
-
-### 3.1 In Scope
-
-- Query the public BOAMP API for recent calls for tenders.
-- Prefer active service contracts with a confirmed future deadline.
-- Normalize stable top-level BOAMP fields and selected details from the nested
-  `donnees` JSON field.
-- Score opportunities using explicit expertise, preliminary impact alignment,
-  actionability, and urgency criteria.
-- Display a short, ranked list of strong opportunities.
-- Let users filter results and adjust ranking priorities without reloading the
-  page.
-- Recalculate and reorder results when ranking settings change.
-- Display a detailed view of each call.
-- Explain positive score contributions, penalties, missing information, and
-  potential concerns.
-- Link to the original BOAMP notice and, when available, the buyer's procurement
-  documents.
-
-### 3.2 Out of Scope
-
-- Authentication
-- Automated tender applications
-- Notifications
-- Persistent user accounts
+- Authentication or persistent user data
+- Notifications or automated tender applications
 - Production deployment
-- LLM-based analysis
-- Exhaustive BOAMP coverage
-- Buyer enrichment from external data sources
-- Integration with Elements Impact or a full SWB-based impact evaluation
-- Subjective Well-Being questionnaires or calculations
-- Automatic determination that EA is legally or operationally eligible to bid
-- Downloading or analyzing attached procurement documents
-- Saving opportunities, user preferences, or review decisions across sessions
+- Full SWB assessment or Elements Impact integration
+- Buyer enrichment from external sources
+- Downloading or analyzing procurement attachments
+- Determining EA's legal eligibility to bid
 
-## 4. Assumptions and Constraints
+## 3. BOAMP Source and Constraints
 
-- The BOAMP API is public and does not require authentication.
-- Use the Opendatasoft Explore API v2.1 dataset:
-  `https://boamp-datadila.opendatasoft.com/api/explore/v2.1/catalog/datasets/boamp/records`.
-- BOAMP states that its data is published twice daily, seven days per week. The
-  application is a discovery interface, not a real-time procurement system.
-- The dataset contains notices from multiple BOAMP schemas. Since January 31,
-  2024, European notices use eForms, while older records use different nested
-  structures.
-- Stable top-level fields must be the primary source for list and ranking data.
-  Parsing of the nested `donnees` field must be defensive and optional.
-- A missing field must not cause the complete response or interface to fail.
-- A missing deadline is not evidence that a call is still open. For this
-  precision-first POC, exclude calls without a confirmed future deadline by
-  default.
-- The `criteres` field may contain `sociaux` or `environnementaux`. It is a useful
-  impact-alignment signal but is neither required nor sufficient to establish
-  positive impact.
-- `nature` and deadline filters must distinguish active calls from award notices,
-  expired notices, and other publications.
-- The implementation must use the existing Python/FastAPI backend and React/Vite
-  frontend.
-- The application runs locally, is stateless, and requires no secrets.
-- The user interface is in French. Internal code and API field names may be in
-  English.
-- The application must degrade gracefully when BOAMP is slow, unavailable, or
-  returns malformed records.
+Use the public Opendatasoft Explore API v2.1:
 
-## 5. User Stories
+`https://boamp-datadila.opendatasoft.com/api/explore/v2.1/catalog/datasets/boamp/records`
 
-### 5.1 Discover Relevant Calls
+No authentication is required. BOAMP publishes data twice daily.
 
-As an EA leader, I want to see a concise list of current calls ranked by their
-fit with EA, so that I can focus on promising opportunities rather than scan
-the complete BOAMP feed.
+Use stable top-level fields for retrieval, list display, and baseline scoring:
 
-Acceptance notes:
+- `idweb`
+- `objet`
+- `nomacheteur`
+- `dateparution`
+- `datelimitereponse`
+- `nature` and `nature_libelle`
+- `type_marche_facette`
+- `descripteur_code` and `descripteur_libelle`
+- `criteres`
+- `code_departement` and `code_departement_prestation`
+- `procedure_libelle`
+- `etat`
+- `annonce_lie` and `annonces_anterieures`
+- `url_avis`
 
-- Only active calls with a future deadline are shown by default.
-- Results are initially ordered by the default EA relevance score.
-- The initial list favors precision and may contain only a small number of
-  results.
-- Each result shows enough context to decide whether it deserves inspection.
+Parse the schema-dependent `donnees` JSON defensively for:
 
-### 5.2 Understand the Ranking
+- Full description
+- CPV codes
+- Lots
+- Place of performance
+- Duration and financial values
+- SME suitability and EU funding
+- Procurement-document or submission URL
 
-As an EA leader, I want to understand why a call is ranked highly or poorly, so
-that I can trust, challenge, and refine the recommendation.
+BOAMP contains legacy and eForms schemas. Missing or malformed optional fields
+must not invalidate an otherwise usable notice. Never expose raw `gestion` or
+`donnees` payloads to the frontend.
 
-Acceptance notes:
+Exclude by default:
 
-- Each call shows separate expertise-fit, impact-alignment, actionability, and
-  urgency contributions.
-- Matched signals and applied penalties are written in plain language.
-- Missing or uncertain information is explicitly identified.
-- The interface never presents the score as an objective guarantee that EA
-  should bid.
+- Award notices and publications that are not active calls for tenders
+- Expired calls
+- Calls without a confirmed future response deadline
 
-### 5.3 Filter the Opportunity List
+## 4. User Experience and Functional Requirements
 
-As an EA leader, I want to filter the calls, so that I can investigate a
-particular market, location, deadline range, or type of work.
+All user-facing text must be in French.
 
-Required filters:
+### 4.1 Opportunity dashboard
+
+The initial screen must show:
+
+- Product title and purpose
+- Visible result count and total candidates evaluated
+- BOAMP retrieval time
+- Refresh action
+- Filters, sorting, and ranking controls
+- Opportunities ordered by adjusted relevance score
+
+Each opportunity card must show:
+
+- Adjusted score and text label
+- Title and buyer
+- Deadline and days remaining
+- Contract type and primary descriptors
+- Two or three strongest relevance reasons
+- BOAMP social/environmental procurement criteria when present
+- A clear action to open details
+
+Only calls scoring at least 55 are visible by default.
+
+### 4.2 Filters
+
+Apply filters immediately to the loaded candidate set without another BOAMP
+request:
 
 - Free-text search across title, buyer, description, and descriptors
-- Minimum relevance score
+- Minimum adjusted score
 - Expertise area
-- BOAMP procurement criteria: social, environmental, or not specified
+- BOAMP procurement criterion: social, environmental, or unspecified
 - Contract type
 - Department
-- Maximum number of days until the deadline
+- Maximum days until deadline
 
-Filters apply immediately to the already loaded candidate set. Active filters
-are visible, can be individually removed, and can all be reset.
+Show active filters and visible result count. Users must be able to remove one
+filter or reset all filters. Resetting filters must not reset ranking weights.
 
-### 5.4 Adjust Ranking Priorities
+### 4.3 Ranking controls
 
-As an EA leader, I want to adjust the ranking settings on the fly, so that I can
-explore opportunities according to different strategic priorities.
-
-The interface provides controls for the relative importance of:
+Users must be able to adjust the relative weight of:
 
 - Expertise fit
 - Preliminary impact alignment
-- Actionability for EA
+- Actionability
 - Deadline urgency
 
-Changing a ranking weight must immediately recalculate scores and reorder the
-visible calls without making another BOAMP request. The settings apply only to
-the current browser session. A “Restore EA defaults” action restores the
-default weights.
+Changing a weight must recalculate scores and reorder results immediately in the
+browser. Do not call the backend. Normalize non-zero weights to 100%. Reject or
+restore defaults for an all-zero configuration.
 
-Filtering and ranking are distinct:
+Provide a “Restore EA defaults” action.
 
-- Filters remove calls from the visible result set.
-- Ranking weights change scores and ordering but do not remove calls.
+Filtering removes results. Ranking changes their score and order but does not
+remove them.
 
-### 5.5 Sort Results
+### 4.4 Sorting
 
-As an EA leader, I want to override the relevance ordering, so that I can also
-review calls by publication date or response deadline.
+Support:
 
-Supported sort modes:
-
-- Adjusted relevance score, descending
+- Adjusted relevance, descending
 - Publication date, newest first
-- Response deadline, soonest first
+- Deadline, soonest first
 
-### 5.6 Inspect a Call
+For equal adjusted scores, use the earliest deadline and then newest
+publication date.
 
-As an EA leader, I want to open a call and see its available details, so that I
-can assess whether it warrants deeper investigation.
+### 4.5 Opportunity details
 
-The detail view must show:
+Open details in a wide HeroUI Drawer or Modal. Closing it must preserve list
+position, filters, sorting, and ranking settings.
 
-- Title, buyer, location, publication date, and response deadline
-- Days remaining until the deadline
+Display:
+
+- Title, buyer, location, publication date, deadline, and days remaining
 - Full available description
-- Contract type, procedure, descriptors, and CPV codes
-- Lots, when they can be extracted reliably
-- Contract duration and financial amounts, when available
-- Social and environmental procurement criteria
-- Preliminary impact-alignment score, reasons, and confidence
-- Impact status: “Estimation préliminaire — non évalué par Elements Impact”
-- Expertise-fit, impact-alignment, actionability, and urgency breakdown
-- Matched signals, penalties, missing information, and concerns
-- Original BOAMP link
-- Buyer procurement-document or submission link, when available
+- Procedure, contract type, descriptors, and CPV codes
+- Lots, duration, financial values, SME suitability, and EU funding when
+  available
+- All four dimension scores
+- Score reasons, penalties, concerns, and missing information
+- Preliminary impact evidence, confidence, and mandatory disclaimer
+- BOAMP procurement criteria
+- Links to BOAMP and buyer procurement documents
 
-The detail view may be a route or a large modal/drawer, but it must be directly
-accessible from every result and closable without losing current filters and
-ranking settings.
+Omit unavailable sections or label values “Non renseigné”. Never render raw
+JSON, `null`, or `undefined`.
 
-### 5.7 Continue to the Official Source
+External links must open in a new tab and identify BOAMP as the source of truth.
 
-As an EA leader, I want to open the official notice and procurement documents,
-so that I can verify the information and continue the qualification process.
+When OpenAI analysis is available, show an “Analyser avec l’IA” action in the
+detail view. While running, show localized progress and disable duplicate
+requests. Render the returned summary, evidence, risks, review questions, and
+confidence in a clearly labelled “Analyse générée par IA” section. If no API key
+is configured, keep the deterministic analysis available and show a concise
+configuration message instead of an error page.
 
-External links open in a new tab and are clearly identified as external. BOAMP
-remains the source of truth.
+### 4.6 Refresh and states
 
-### 5.8 Refresh Opportunities
+On initial load, show a clear loading state. During later refreshes, keep current
+results visible, show progress, and disable duplicate refresh requests.
 
-As an EA leader, I want to refresh the source data, so that I can review the
-latest calls available from BOAMP.
+After a successful refresh, replace the candidate set, preserve current
+controls, and update the retrieval time. If refresh fails, retain existing
+results and show a warning.
 
-Refreshing shows progress, prevents duplicate requests, preserves the current
-controls where practical, and displays the retrieval time after completion.
+Distinguish:
 
-### 5.9 Handle Incomplete or Unavailable Data
+- Initial loading
+- Refreshing
+- Successful results
+- No sufficiently relevant calls
+- No results matching current filters
+- BOAMP timeout or failure
+- Partial results caused by malformed records
 
-As a user, I want clear feedback when data is missing or BOAMP is unavailable,
-so that I know whether the absence of results is meaningful.
+## 5. Relevance Model
 
-The interface distinguishes:
+The backend calculates four deterministic scores from 0 to 100. The frontend
+calculates the adjusted weighted score.
 
-- Loading
-- Refreshing while existing results remain visible
-- No calls matching the current filters
-- No sufficiently relevant calls found
-- BOAMP unavailable or timed out
-- Partial results containing incomplete records
+### 5.1 Expertise fit
 
-## 6. Relevance Model
+Match title, description, lot descriptions, descriptors, and CPV codes
+case-insensitively and accent-insensitively.
 
-### 6.1 Input Fields
+Expertise groups:
 
-- `idweb`: stable notice identifier
-- `objet`: short notice summary
-- `nomacheteur`: buyer name
-- `dateparution`: publication date
-- `datelimitereponse`: submission deadline
-- `nature` and `nature_libelle`: notice type
-- `type_marche_facette`: services, supplies, or works
-- `descripteur_code` and `descripteur_libelle`: BOAMP categories
-- `criteres`: social or environmental procurement criteria
-- `code_departement`: publication or buyer department
-- `code_departement_prestation`: performance department, when available
-- `procedure_libelle`: procurement procedure
-- `etat`: notice state
-- `annonce_lie` and `annonces_anterieures`: linked notices
-- `url_avis`: official BOAMP URL
-- `donnees`: schema-dependent JSON used defensively for:
-  - Full description
-  - CPV codes
-  - Lots
-  - Place of performance
-  - Contract duration
-  - Estimated or maximum values
-  - SME suitability
-  - EU funding
-  - Procurement-document and submission URLs
+- AI: artificial intelligence, generative AI, agents, automation, machine
+  learning, NLP
+- Data: data strategy, governance, open data, platforms, visualization,
+  interoperability, APIs
+- Digital transformation: modernization, dematerialization, digital services
+- Responsible and sovereign technology: responsible digital, responsible AI,
+  sovereignty, cybersecurity, privacy, open source
+- Product and UX: user research, service design, accessibility
+- Consulting and adoption: strategy, AMOA, change management, training,
+  acculturation
 
-The scoring service must not depend on any optional nested field being present.
+Do not award meaningful points for generic words such as “service”,
+“innovation”, or “digital” without stronger context. Cap repeated matches from
+one group and reward matches across complementary groups.
 
-### 6.2 Positive Criteria
+### 5.2 Preliminary impact alignment
 
-Evaluate positive signals in the title, description, lot descriptions,
-descriptors, and CPV codes. Matching is case- and accent-insensitive.
+Assess only evidence present in the notice.
 
-Expertise groups include:
+Positive-alignment themes:
 
-- AI: intelligence artificielle, IA, IA générative, agent, automatisation,
-  machine learning, NLP, traitement automatique du langage
-- Data: données, data, open data, plateforme de données, gouvernance des
-  données, visualisation, interopérabilité, API
-- Digital transformation: transformation numérique, dématérialisation,
-  modernisation, service numérique, innovation numérique
-- Responsible and sovereign technology: numérique responsable, IA responsable,
-  souveraineté numérique, cybersécurité, logiciel libre, protection des données
-- Product and UX: UX, expérience utilisateur, design de service, recherche
-  utilisateur, accessibilité numérique
-- Consulting and adoption: conseil, accompagnement, assistance à maîtrise
-  d'ouvrage, stratégie, conduite du changement, formation, acculturation
-
-### 6.3 Preliminary Impact Alignment
-
-The POC estimates apparent alignment with Elements' positive-impact orientation
-using only evidence contained in the notice. This is not an SWB measurement and
-must be labelled as a preliminary proxy.
-
-Positive impact-alignment groups include:
-
-- Healthcare, wellbeing, prevention, and quality of care
-- Education, skills, research, and access to knowledge
-- Accessibility, inclusion, employment, and reduction of inequalities
-- Improvement of public services and access to essential services
-- Environmental protection, climate resilience, energy transition, waste
-  reduction, sustainable mobility, and biodiversity
-- Responsible AI, digital responsibility, privacy, digital sovereignty, and
-  technology governance
+- Health, wellbeing, and prevention
+- Education, skills, and access to knowledge
+- Accessibility, inclusion, employment, and reduced inequality
+- Improved access to public or essential services
+- Climate resilience, energy transition, waste reduction, sustainable mobility,
+  biodiversity, and environmental protection
+- Responsible AI, privacy, digital sovereignty, and technology governance
 - Explicit BOAMP social or environmental procurement criteria
 
-Evidence rules:
+Rules:
 
-- Stronger evidence comes from the project title, full description, and lot
-  descriptions.
-- BOAMP social or environmental criteria provide supporting evidence but do not
-  establish impact on their own.
-- Generic words such as “responsible,” “sustainable,” or “innovation” receive
-  little or no credit without a concrete beneficiary or outcome.
-- The buyer's identity alone does not provide impact points.
-- Missing impact evidence results in a low-confidence or neutral score, not a
-  negative-impact conclusion.
-- Potentially harmful, surveillance-heavy, or socially sensitive use cases must
-  be surfaced as concerns rather than automatically classified as positive.
+- Give strongest weight to concrete project outcomes and beneficiaries in the
+  title, description, or lots.
+- Treat BOAMP social/environmental criteria as supporting evidence only.
+- Do not infer impact from the buyer's identity.
+- Give little or no credit to unsupported words such as “responsible” or
+  “sustainable”.
+- Missing evidence produces a neutral, low-confidence result, not a
+  negative-impact classification.
+- Surface potentially harmful, surveillance-heavy, or socially sensitive uses
+  as concerns.
 
-The score explanation must identify:
+Return an impact confidence of `low`, `medium`, or `high`, supporting evidence,
+ambiguities, and possible adverse effects.
 
-- Detected intended beneficiaries or positive outcomes
-- Source text or metadata supporting each signal
-- Ambiguities or possible adverse effects
-- Confidence level: `low`, `medium`, or `high`
-- The disclaimer “Estimation préliminaire — non évalué par Elements Impact”
+### 5.3 Actionability
 
-### 6.4 Negative Criteria
+Reward:
 
-- Exclude expired calls and publications that are not active calls for tenders.
-- Exclude calls without a confirmed future response deadline by default.
-- Strongly penalize or exclude construction and public works.
-- Strongly penalize hardware-only and commodity procurement.
-- Strongly penalize catering, cleaning, vehicles, insurance, routine
-  maintenance, medical supplies, and unrelated equipment.
-- Penalize calls where AI or digital terminology is incidental rather than the
-  service being procured.
-- Penalize notices with insufficient information to establish a credible fit.
-- Penalize opportunities whose requirements clearly describe a delivery scope
-  outside EA's consulting and implementation capabilities.
+- Service-oriented consulting, design, implementation, or training work
+- Confirmed deadline and useful notice detail
+- Scope compatible with EA's capabilities
+- Available lots, buyer documents, duration, or financial information
 
-### 6.5 Scoring Algorithm
+Penalize or exclude:
 
-Calculate four dimension scores, each from 0 to 100:
+- Construction and public works
+- Hardware-only or commodity purchases
+- Catering, cleaning, vehicles, insurance, routine maintenance, medical
+  supplies, and unrelated equipment
+- Incidental use of AI or digital terminology
+- Insufficient information or scope clearly outside EA's capabilities
 
-- `expertise_fit`: strength and diversity of matches with EA capabilities
-- `impact_alignment`: apparent alignment with Elements' positive-impact
-  orientation, based on the preliminary proxy defined above
-- `actionability`: service orientation, available detail, confirmed deadline,
-  and apparent suitability for EA
-- `urgency`: useful time pressure without rewarding expired or impractically
-  close deadlines
+### 5.4 Urgency
 
-Default ranking weights:
+Reward calls with enough time remaining to respond. Do not reward expired or
+impractically close deadlines. Keep urgency less influential than strategic fit.
 
-- Expertise fit: 45%
-- Preliminary impact alignment: 30%
-- Actionability: 20%
-- Deadline urgency: 5%
+### 5.5 Weighted score
 
-The adjusted score is the weighted average of the four dimensions, rounded to
-the nearest integer and clamped from 0 to 100. User-adjusted weights must be
-normalized to 100% before calculation.
+Default weights:
 
-Default score thresholds:
+| Dimension | Weight |
+| --- | ---: |
+| Expertise fit | 45% |
+| Impact alignment | 30% |
+| Actionability | 20% |
+| Urgency | 5% |
+
+The adjusted score is the normalized weighted average, rounded to the nearest
+integer and clamped to 0–100.
+
+Labels:
 
 - `75–100`: highly relevant
 - `55–74`: worth reviewing
-- `<55`: weak match and hidden from the initial view
+- `<55`: weak match
 
-Additional rules:
+Return structured reasons and penalties, not only numbers. Deduplicate using
+`idweb`, linked notices, and normalized buyer/title; retain the newest active
+version.
 
-- Apply hard eligibility filters before scoring.
-- Do not award points merely because a notice contains generic words such as
-  “service,” “innovation,” or “digital.”
-- Cap repeated matches from the same expertise group so keyword repetition
-  cannot dominate the score.
-- Reward matches across multiple complementary groups.
-- Return structured reasons and penalties, not only a numeric score.
-- Deduplicate records using `idweb`, linked notices, and normalized
-  buyer/title combinations. Prefer the newest active version.
-- Break equal adjusted scores by earliest valid deadline, then newest
-  publication date.
-- Relevance calculations must be deterministic and independently testable.
+## 6. Technical Architecture
 
-Worked examples and their expected dimension scores must be added alongside the
-implementation tests.
-
-## 7. Functional Requirements
-
-### 7.1 Opportunity List
-
-The main screen is a dashboard containing a controls area and a result list.
-On first load, it requests a candidate set from the backend, applies the default
-EA ranking weights, hides weak matches, and orders the remaining calls by
-adjusted relevance score.
-
-The header displays:
-
-- Product title and short purpose
-- Number of visible calls and total candidates evaluated
-- BOAMP retrieval timestamp
-- Refresh action
-
-For every result card or row, display:
-
-- Title
-- Buyer
-- Adjusted relevance score and relevance label
-- Compact dimension-score summary
-- Two or three strongest selection reasons
-- Publication date
-- Submission deadline and days remaining
-- Location
-- Contract type and primary descriptors
-- Social or environmental procurement criteria, when supplied by BOAMP
-- Short description
-- “View details” action
-
-The complete result item must be keyboard accessible. Clicking the item or its
-“View details” action opens the detail view. External BOAMP navigation must use
-a separate, explicitly labelled link.
-
-### 7.2 Filters and Sorting
-
-Provide the filters defined in User Story 5.3 and the sort modes defined in User
-Story 5.5.
-
-Interaction requirements:
-
-- Controls update the visible list immediately without a page reload.
-- Text search may be debounced by at most 300 ms.
-- Multiple expertise areas may be selected.
-- Filter values and result count remain visible while reviewing the list.
-- An active-filter summary shows how the list is constrained.
-- “Reset filters” clears filters but does not change ranking weights.
-- A zero-result state suggests clearing filters rather than reporting a source
-  failure.
-
-### 7.3 Ranking Settings
-
-Provide one understandable control for each of the four score dimensions.
-Sliders are recommended, but another accessible control is acceptable.
-
-The ranking panel must:
-
-- Display the current relative weight of each dimension.
-- Recalculate adjusted scores as controls change.
-- Reorder results when adjusted relevance is the active sort mode.
-- Preserve the underlying backend dimension scores.
-- Prevent an invalid all-zero configuration; if all controls reach zero, restore
-  defaults or show a clear validation message.
-- Provide concise descriptions of what each dimension means.
-- Provide a “Restore EA defaults” action.
-
-No BOAMP request is made when filters, sorting, or ranking settings change.
-
-### 7.4 Opportunity Details
-
-The detail view must satisfy User Story 5.6 and organize information into:
-
-1. Decision summary: adjusted score, relevance label, deadline, and strongest
-   reasons.
-2. Relevance analysis: all dimension scores, matched signals, penalties,
-   concerns, and missing information.
-3. Call description: full normalized description and lot details.
-4. Procurement information: buyer, procedure, dates, location, contract type,
-   CPV codes, descriptors, duration, values, criteria, and funding when
-   available.
-5. Preliminary impact analysis: impact-alignment score, supporting evidence,
-   concerns, confidence, BOAMP procurement criteria, and the statement
-   “Estimation préliminaire — non évalué par Elements Impact”.
-6. Source actions: BOAMP notice and procurement-document links.
-
-Optional values are omitted or labelled “Non renseigné”; they must never be
-rendered as literal `null`, `undefined`, raw JSON, or broken empty sections.
-
-Opening and closing details must preserve the current list position, filters,
-sort mode, and ranking settings.
-
-### 7.5 Refresh Behavior
-
-- The initial load may replace the page with a loading state.
-- A later refresh keeps current results visible with a non-blocking progress
-  indicator.
-- Disable repeated refresh clicks while a request is active.
-- On success, replace the candidate set, reapply current controls, and update
-  the retrieval timestamp.
-- On refresh failure, retain the previous results and show a warning.
-
-### 7.6 Interface States
-
-- Initial loading
-- Refreshing with previous data visible
-- Calls loaded successfully
-- No sufficiently relevant calls found
-- No calls matching current filters
-- BOAMP API error or timeout
-- Partial results with an upstream warning
-
-Error messages must identify whether the problem comes from BOAMP or from the
-local backend and provide a retry action where useful.
-
-## 8. Technical Architecture
-
-### 8.1 Required Technology Stack
-
-Preserve the initialized monorepo-style layout with independent `backend/` and
-`frontend/` applications.
+### 6.1 Required stack
 
 Backend:
 
 - Python 3.12+
-- FastAPI
-- Uvicorn
-- Pydantic models for all public API request and response contracts
-- `httpx` for asynchronous BOAMP HTTP requests
-- `pytest` for tests
-- `respx` or `httpx.MockTransport` for mocked upstream HTTP tests
+- FastAPI, Uvicorn, Pydantic
+- `httpx` for asynchronous BOAMP requests
+- Official `openai` Python SDK for optional AI analysis
+- `pytest` and `respx` or `httpx.MockTransport`
 
 Frontend:
 
-- React 19
-- Vite 8
-- JavaScript with JSX, matching the initialized project
+- React 19 and Vite 8 using the existing JavaScript/JSX project
 - HeroUI v3.2.1
-- Tailwind CSS v4
-- Native `fetch` or a small isolated API wrapper; do not add Axios solely for
-  this POC
-- React built-in state and hooks; do not add Redux or another global state
-  library
+- Tailwind CSS v4 with `@tailwindcss/vite`
+- Built-in React state/hooks and native `fetch`
 
-Required frontend packages:
+Do not add Redux, Axios, another component library, or HeroUI v2.
+
+Install:
 
 ```bash
 npm install @heroui/react@3.2.1 @heroui/styles@3.2.1
 npm install --save-dev tailwindcss@^4 @tailwindcss/vite@^4
 ```
 
-HeroUI v3 requires React 19+ and Tailwind CSS v4. Do not use HeroUI v2 packages,
-APIs, setup instructions, or examples. Do not substitute another component
-library such as Material UI, Ant Design, Chakra UI, Bootstrap, or shadcn/ui.
+Configure both `react()` and `tailwindcss()` in `vite.config.js`.
 
-The main frontend stylesheet must import Tailwind before HeroUI:
+Import styles in this exact order:
 
 ```css
 @import "tailwindcss";
 @import "@heroui/styles";
 ```
 
-The import order is mandatory.
+### 6.2 Mandatory HeroUI documentation
 
-Add the Tailwind v4 Vite plugin to `vite.config.js` alongside the existing React
-plugin:
+Before frontend implementation, the coding agent must read:
 
-```js
-import tailwindcss from '@tailwindcss/vite'
-```
+- `https://heroui.com/react/llms-full.txt`
+- `https://heroui.com/react/llms-components.txt`
+- `https://heroui.com/react/llms-patterns.txt`
 
-The Vite `plugins` array must contain both `react()` and `tailwindcss()`.
+Use only HeroUI v3 exports, props, and composition patterns documented there.
+Check component-specific documentation before using Drawer, Modal, Select,
+Slider, Table, or Toast. Record the consulted URLs in the delivery notes. Do
+not bundle these files with the application.
 
-### 8.2 Mandatory HeroUI Documentation Context for the Coding Agent
+### 6.3 Backend design
 
-Before implementing the frontend, the coding agent must load and read the
-official HeroUI v3 React LLM documentation. This requirement exists because
-HeroUI v3 APIs and composition patterns differ from earlier HeroUI versions.
+Separate:
 
-Required LLM files:
+- FastAPI routes and response mapping
+- BOAMP query and HTTP client
+- Normalization and nested-data extraction
+- Relevance scoring
+- Deduplication
+- Configuration constants
 
-- Full React documentation:
-  `https://heroui.com/react/llms-full.txt`
-- React component documentation:
-  `https://heroui.com/react/llms-components.txt`
-- React patterns and recipes:
-  `https://heroui.com/react/llms-patterns.txt`
+Routes must not contain parsing or scoring logic.
 
-The shorter index is also available at:
-`https://heroui.com/react/llms.txt`.
+Fetch a bounded set of 100–300 recent candidate notices using server-side date,
+notice-type, deadline, and contract-type filters. Define the exact limit,
+lookback period, and connection/response timeouts as constants.
 
-The agent must:
+Translate BOAMP failures into the API errors below without exposing stack traces
+or raw upstream responses.
 
-1. Read the full React documentation or, if context is constrained, read both
-   the component and patterns files.
-2. Use only component names, props, composition patterns, and styling APIs
-   documented for HeroUI v3.
-3. Consult the component-specific documentation before implementing complex
-   components such as Drawer, Modal, Select, Slider, Table, or Toast.
-4. Verify the installed version and implementation against the current HeroUI
-   v3 documentation if an example conflicts with prior model knowledge.
-5. Mention in the delivery notes which HeroUI LLM files were consulted.
+### 6.4 Frontend design
 
-Do not copy the remote LLM files into the production bundle. They are
-implementation documentation for the coding agent.
+Separate:
 
-### 8.3 Backend Architecture
+- API client
+- Dashboard and data-loading state
+- Filter controls
+- Ranking controls
+- Opportunity list and card
+- Opportunity details
+- Score breakdown
+- Pure filtering, ranking, sorting, and formatting utilities
 
-Use a layered backend with the following responsibilities:
+Do not store derived filtered or sorted results separately. Calculate them from
+the candidate set and current controls, using `useMemo` where useful.
 
-- API layer: FastAPI routes, query validation, response models, and HTTP status
-  mapping
-- BOAMP client: Opendatasoft query construction, asynchronous HTTP requests,
-  bounded pagination, timeout handling, and upstream response validation
-- Normalization layer: stable top-level field mapping and defensive extraction
-  from `donnees`
-- Relevance service: deterministic expertise, impact-alignment, actionability,
-  and urgency scoring with structured explanations
-- Deduplication service: linked-notice and normalized-title/buyer handling
-- Configuration: BOAMP base URL, candidate limit, lookback period, and timeout
-  constants
+Only load and refresh actions call the backend. Filtering, ranking, sorting, and
+details are client-side.
 
-FastAPI route handlers must remain thin. They must not contain BOAMP parsing or
-scoring rules.
-
-The backend should retrieve a bounded candidate set rather than the complete
-dataset. A reasonable POC target is 100–300 recent candidate notices before
-local scoring, with the exact limit defined as a constant.
-
-The backend returns base dimension scores. The frontend calculates the adjusted
-weighted score so ranking changes remain instantaneous.
-
-The BOAMP request must have explicit connection and response timeouts. Upstream
-errors must be translated into the API statuses defined in Section 10 without
-exposing stack traces or raw upstream payloads.
-
-### 8.4 Frontend Architecture
-
-Use a component-oriented React architecture:
-
-- API module isolated from rendering logic
-- Dashboard page responsible for data loading and high-level state
-- Filter panel responsible only for filter controls
-- Ranking panel responsible only for ranking-weight controls
-- Opportunity list and opportunity card components
-- Opportunity detail drawer or modal
-- Reusable score, criterion, metadata, loading, error, and empty-state
-  components
-- Pure utility functions for filtering, weighted scoring, sorting, date
-  formatting, and relevance labels
-
-Use React hooks for server-data state, filters, ranking weights, sorting,
-selection, and interface state. Derived results must not be duplicated in state;
-calculate them from the candidate set and current controls using pure functions
-and `useMemo` where useful.
-
-HeroUI components must provide the accessible interaction foundation. Prefer
-HeroUI components over hand-built equivalents for buttons, inputs, search,
-selects, sliders, chips, cards, tooltips, progress indicators, skeletons,
-drawers/modals, alerts, and empty states.
-
-### 8.5 Data Flow
-
-`BOAMP API → normalization → scoring → backend response → React UI`
-
-Frontend interaction flow:
-
-`candidate set → client filters → adjusted weighted score → sort → rendered list`
-
-Only loading and refreshing call the backend. Filtering, ranking, sorting, and
-opening details are client-side operations.
-
-### 8.6 Required File Structure
-
-The exact filenames may vary slightly, but responsibilities must remain
-separated. A suitable structure is:
-
-```text
-backend/
-  src/
-    main.py
-    api/
-      routes.py
-    clients/
-      boamp.py
-    models/
-      opportunity.py
-    services/
-      normalization.py
-      relevance.py
-      deduplication.py
-    config.py
-  tests/
-    test_api.py
-    test_normalization.py
-    test_relevance.py
-
-frontend/
-  src/
-    api/
-      opportunities.js
-    components/
-      FilterPanel.jsx
-      RankingPanel.jsx
-      OpportunityList.jsx
-      OpportunityCard.jsx
-      OpportunityDetails.jsx
-      ScoreBreakdown.jsx
-    utils/
-      filtering.js
-      ranking.js
-      formatting.js
-    App.jsx
-    index.css
-```
-
-Do not implement the complete backend in `main.py` or the complete interface in
+Do not implement the entire backend in `main.py` or the entire frontend in
 `App.jsx`.
 
-## 9. Data Models
+### 6.5 Optional OpenAI analysis
 
-### 9.1 Opportunity
+After the deterministic core works, implement on-demand AI analysis for an
+opportunity when an OpenAI API key is available.
 
-The normalized opportunity returned to the frontend contains:
+Before implementing or running this feature, the coding agent must ask the user
+to configure an API key as the `OPENAI_API_KEY` environment variable. The user
+must not be asked to paste the key into source code, the frontend, committed
+files, or documentation.
 
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | string | yes | BOAMP `idweb` |
-| `title` | string | yes | Normalized `objet` |
-| `description` | string or null | no | Best available full description |
-| `buyer` | string | yes | Buyer name, with fallback “Acheteur non renseigné” |
-| `publication_date` | ISO date string | yes | BOAMP publication date |
-| `submission_deadline` | ISO datetime string | yes | Confirmed future deadline |
-| `days_remaining` | integer | yes | Calendar days until deadline, minimum 0 |
-| `departments` | string[] | yes | Department codes, possibly empty |
-| `location` | string or null | no | Best available place of performance |
-| `contract_type` | string or null | no | Services, supplies, or works |
-| `procedure_type` | string or null | no | Human-readable procedure |
-| `descriptors` | string[] | yes | BOAMP descriptor labels |
-| `cpv_codes` | string[] | yes | Extracted CPV codes |
-| `procurement_criteria` | string[] | yes | BOAMP `social`, `environmental`, or empty |
-| `impact_confidence` | string | yes | `low`, `medium`, or `high` |
-| `lots` | OpportunityLot[] | yes | Extracted lots, possibly empty |
-| `duration` | string or null | no | Normalized human-readable duration |
-| `estimated_value` | string or null | no | Display value when reliably extracted |
-| `eu_funded` | boolean or null | no | EU funding status when available |
-| `sme_suitable` | boolean or null | no | eForms SME suitability when available |
-| `source_url` | URL string | yes | Original BOAMP notice |
-| `procurement_document_url` | URL string or null | no | Buyer document or submission URL |
-| `score_dimensions` | ScoreDimensions | yes | Four immutable base scores |
-| `score_reasons` | ScoreReason[] | yes | Positive structured explanations |
-| `score_penalties` | ScoreReason[] | yes | Negative structured explanations |
-| `concerns` | string[] | yes | Qualification risks or uncertainty |
-| `missing_information` | string[] | yes | Relevant absent fields |
+Configuration:
 
-`ScoreDimensions` contains integer values from 0 to 100 for `expertise_fit`,
-`impact_alignment`, `actionability`, and `urgency`.
+- `OPENAI_API_KEY`: required to enable AI analysis
+- `OPENAI_MODEL`: optional; default to `gpt-5.5`
 
-The frontend derives `adjusted_score` and `relevance_level` from
-`score_dimensions` and the current ranking weights.
+Use the official OpenAI Python SDK, the Responses API, and Structured Outputs
+with a Pydantic response model.
 
-### 9.2 API Response
+The AI analysis must return:
 
-The response contains:
+- Concise opportunity summary
+- Expertise-fit evidence
+- Preliminary impact-alignment evidence
+- Risks, ambiguities, and missing information
+- Suggested questions for human review
+- Confidence: `low`, `medium`, or `high`
 
-- `opportunities`: normalized candidate calls
-- `candidate_count`: number of BOAMP records evaluated after hard filters
-- `returned_count`: number of normalized records returned
-- `retrieved_at`: ISO datetime
-- `source`: constant value `BOAMP`
-- `upstream_warning`: nullable user-safe warning
-- `default_ranking_weights`: expertise, impact alignment, actionability, and
-  urgency
+The model receives only the normalized notice fields needed for analysis. Do not
+send contact details or unrelated personal data from the raw BOAMP payload.
 
-## 10. API Contract
+AI analysis is advisory:
+
+- It must not replace the deterministic score or silently change ranking.
+- It must carry the same Elements Impact disclaimer.
+- The UI must identify it as generated analysis.
+- Model failures, timeouts, unavailable model access, or a missing API key must
+  not break deterministic search and ranking.
+- Do not call OpenAI automatically for every result. Trigger analysis only when
+  the user requests it from the opportunity detail view.
+- Cache completed analyses in process memory for the current session to avoid
+  duplicate calls.
+
+## 7. API and Data Contract
 
 ### `GET /health`
 
-Returns HTTP 200 with:
+Returns `200` without calling BOAMP:
 
 ```json
-{
-  "status": "ok"
-}
+{"status": "ok"}
 ```
-
-This endpoint does not call BOAMP.
 
 ### `GET /api/opportunities`
 
-Retrieves, normalizes, deduplicates, and scores the current candidate set.
+Optional query parameters:
 
-Supported query parameters:
-
-- `published_since`: optional ISO date; defaults to a recent bounded period
-- `candidate_limit`: optional integer subject to a safe backend maximum
-
-Frontend filters and ranking weights are intentionally not query parameters:
-they apply to the candidate set in the browser.
+- `published_since`: ISO date
+- `candidate_limit`: integer capped by the backend
 
 Responses:
 
-- `200`: successful response, including an empty opportunity list
-- `502`: BOAMP returned an invalid response or upstream failure
-- `504`: BOAMP timed out
+- `200`: success, including an empty result
 - `422`: invalid query parameters
+- `502`: invalid BOAMP response or upstream failure
+- `504`: BOAMP timeout
 
-The endpoint must validate BOAMP data and return only the normalized API model.
-It must not expose raw `gestion` or `donnees` payloads.
+Calling this endpoint again refreshes data; no separate refresh endpoint is
+required.
 
-No refresh endpoint is required. Calling `GET /api/opportunities` again performs
-a refresh. Backend caching is optional and must not make the interface appear
-fresher than the reported `retrieved_at` timestamp.
+Response:
 
-## 11. UX and Visual Direction
+```text
+opportunities: Opportunity[]
+candidate_count: integer
+returned_count: integer
+retrieved_at: ISO datetime
+source: "BOAMP"
+upstream_warning: string | null
+default_ranking_weights:
+  expertise_fit: number
+  impact_alignment: number
+  actionability: number
+  urgency: number
+```
 
-### 11.1 Product Experience
+### Opportunity
 
-The interface is a focused decision-support dashboard for EA leadership. It
-must feel credible, calm, and information-dense without resembling a raw
-administrative database.
+```text
+id: string
+title: string
+description: string | null
+buyer: string
+publication_date: ISO date
+submission_deadline: ISO datetime
+days_remaining: integer
+departments: string[]
+location: string | null
+contract_type: string | null
+procedure_type: string | null
+descriptors: string[]
+cpv_codes: string[]
+procurement_criteria: string[]
+lots: OpportunityLot[]
+duration: string | null
+estimated_value: string | null
+eu_funded: boolean | null
+sme_suitable: boolean | null
+source_url: URL
+procurement_document_url: URL | null
+score_dimensions:
+  expertise_fit: integer
+  impact_alignment: integer
+  actionability: integer
+  urgency: integer
+impact_confidence: "low" | "medium" | "high"
+score_reasons: ScoreReason[]
+score_penalties: ScoreReason[]
+concerns: string[]
+missing_information: string[]
+```
 
-The primary UX objective is to answer three questions quickly:
+Use `"Acheteur non renseigné"` as the buyer fallback. Arrays must be empty
+rather than null.
 
-1. Which calls deserve attention?
-2. Why are they relevant to EA?
-3. What information is needed before deciding whether to investigate further?
+### `POST /api/opportunities/{id}/ai-analysis`
 
-Avoid decorative dashboard widgets that do not support these decisions. Do not
-use charts merely to fill space.
+Generate an on-demand OpenAI analysis for an opportunity from the latest loaded
+candidate set.
 
-### 11.2 Page Layout
+Responses:
 
-Desktop layout:
+- `200`: structured AI analysis
+- `404`: opportunity is not in the current candidate set
+- `503`: `OPENAI_API_KEY` is missing or OpenAI is unavailable
+- `504`: OpenAI request timed out
 
-- Sticky or clearly persistent top header containing product identity, result
-  count, last retrieval time, and refresh action
-- Left control column or top control region containing search, filters, sort,
-  and ranking settings
-- Main result column containing ranked opportunity cards
-- Opportunity details shown in a wide HeroUI Drawer or Modal that leaves the
-  user oriented in the result set
+Never return the API key, raw OpenAI response, chain-of-thought, or internal
+prompt. Return only the validated structured analysis.
 
-Mobile layout:
+## 8. UI and UX Requirements
 
-- Single-column result list
-- Filters and ranking controls collapse behind a prominent button and open in a
-  Drawer
-- Cards retain score, buyer, deadline, primary reasons, and details action
+Use HeroUI v3 accessible primitives for buttons, search/input, selects, sliders,
+chips/tags, cards/surfaces, tooltips, loading indicators, alerts, empty states,
+and Drawer/Modal. Confirm exact exports in the HeroUI LLM documentation.
+
+### Layout
+
+- Desktop: persistent header, control column or region, and main card list
+- Mobile: single-column cards; filters and ranking controls in a Drawer
+- Usable at approximately 360 px, 768 px, and 1280 px
 - No horizontal scrolling for primary content
 
-The layout should remain usable at approximately 360 px, 768 px, and 1280 px
-viewport widths.
+### Visual hierarchy
 
-### 11.3 Visual Hierarchy
+Cards prioritize:
 
-Each opportunity card must prioritize:
+1. Score and label
+2. Title
+3. Buyer and deadline
+4. Relevance reasons
+5. Procurement metadata
 
-1. Adjusted relevance score and label
-2. Call title
-3. Buyer and response deadline
-4. Strongest relevance reasons
-5. Contract metadata and procurement criteria
+Use progressive disclosure: concise cards, complete details in the overlay.
+Avoid decorative charts or unrelated dashboard widgets.
 
-Use progressive disclosure. The list provides decision-making summaries; the
-detail view contains full descriptions, all score evidence, lots, and extended
-procurement metadata.
+### Styling
 
-The relevance score must be visually prominent but must not dominate the title
-or imply certainty. Always pair it with a text label and reasons.
+- Use HeroUI semantic theme tokens instead of hard-coded component colors.
+- Create a restrained EA theme with neutral surfaces and one accent color.
+- Do not convey score or confidence by color alone.
+- Light mode is required; dark mode is optional.
+- Keep typography, spacing, radius, and elevation consistent.
 
-### 11.4 HeroUI Component Requirements
+### Interaction and accessibility
 
-Use HeroUI v3 components where appropriate:
+Target WCAG 2.1 AA:
 
-- `Button` for refresh, reset, details, and source actions
-- `SearchField` or documented search/input composition for free-text search
-- `Select`, `ComboBox`, `CheckboxGroup`, or `TagGroup` for filters
-- `Slider` for ranking weights
-- `Chip`, `Tag`, or `Badge` for relevance labels, expertise matches, and
-  procurement criteria
-- `Card` or `Surface` for opportunity summaries
-- `Drawer` or `Modal` for opportunity details and mobile controls
-- `Tooltip` or `Description` for short explanations of score dimensions
-- `Skeleton`, `Spinner`, or `ProgressBar` for loading and refresh feedback
-- `Alert`, `Toast`, and `EmptyState` for warnings, failures, and empty results
+- Visible labels and keyboard focus
+- Correct semantic headings and landmarks
+- Keyboard-operable filters, sliders, cards, overlays, and links
+- Focus moves into overlays and returns to the trigger on close
+- Accessible status/error announcements
+- Sufficient contrast and no color-only meaning
+- Mobile-appropriate touch targets
+- Respect `prefers-reduced-motion`
 
-These names are indicative of HeroUI v3 capabilities. The implementation must
-confirm exact exports and composition using the HeroUI LLM documentation before
-coding.
+Dates use French formatting with the year. Deadlines show both the date and a
+relative label such as “12 jours restants”.
 
-Do not recreate a HeroUI component with custom clickable `<div>` elements.
-Custom CSS is appropriate for layout and product-specific score presentation,
-not for replacing accessible library primitives.
+## 9. Non-Functional Requirements
 
-### 11.5 Theme and Styling
+- Local, stateless operation; BOAMP requires no credentials
+- OpenAI API keys remain server-side and are read only from
+  `OPENAI_API_KEY`
+- `.env` files and secrets must be gitignored
+- Explicit BOAMP connection and response timeouts
+- Explicit OpenAI response timeout
+- Graceful handling of missing fields and malformed records
+- Useful backend logs without personal data or raw notice dumps
+- Client-side filtering and reranking must feel immediate
+- No live BOAMP or OpenAI calls in automated tests
 
-- Use HeroUI semantic theme tokens rather than hard-coded component colors.
-- Use `background`, `surface`, `foreground`, `muted`, `accent`, `success`,
-  `warning`, `danger`, `separator`, and related semantic roles according to the
-  official HeroUI v3 documentation.
-- Define a small EA-oriented theme through CSS variables. Prefer a restrained
-  neutral foundation with one distinctive accent color.
-- Use success colors for confirmed positive states, warning colors for
-  uncertainty or approaching deadlines, and danger colors only for errors or
-  genuinely critical states.
-- Do not communicate score level or impact confidence by color alone.
-- Keep border radius, spacing, typography, and elevation consistent across
-  cards and panels.
-- Light mode is required. Dark mode is optional and must not delay core
-  functionality.
+## 10. Acceptance Criteria
 
-### 11.6 Interaction Requirements
+- The dashboard returns only active calls with confirmed future deadlines.
+- Initial results are ranked using the default weights and hide scores below 55.
+- Filters, sorting, and ranking changes update without a backend request.
+- Adjusting weights changes adjusted scores and order; restoring defaults works.
+- Every score exposes reproducible dimensions, reasons, and penalties.
+- Impact displays evidence, confidence, concerns, and the mandatory disclaimer.
+- Missing impact evidence produces a neutral, low-confidence result.
+- Details show normalized data without raw JSON or literal null values.
+- Closing details preserves controls and list position.
+- BOAMP and procurement links open the correct external pages.
+- Initial BOAMP failure shows a retryable error.
+- Refresh failure keeps previous results visible.
+- One malformed notice does not prevent valid notices from loading.
+- Backend starts and `/health` returns `200`.
+- Backend tests, frontend lint, and frontend production build pass.
+- The UI works with keyboard navigation and at mobile, tablet, and desktop
+  widths.
+- HeroUI v3.2.1 and Tailwind v4 are installed and configured as specified.
+- Without `OPENAI_API_KEY`, all deterministic functionality works and the AI
+  action explains how to enable it.
+- With a valid key, requesting AI analysis returns validated structured content
+  and does not alter the deterministic ranking.
+- OpenAI failure or timeout produces a local error state without losing notice
+  details or search results.
 
-- All controls must have visible labels or accessible names.
-- Interactive elements must show hover, focus, pressed, disabled, and loading
-  states where applicable.
-- Keyboard users must be able to search, filter, adjust ranking, open details,
-  close overlays, and activate external links.
-- Opening an overlay must move focus into it; closing it must restore focus to
-  the triggering result.
-- Ranking changes should feel immediate. Avoid blocking spinners for local
-  recalculation.
-- Use subtle motion only where it clarifies state changes. Respect
-  `prefers-reduced-motion`.
-- Confirm potentially confusing actions through inline feedback, not unnecessary
-  confirmation dialogs.
+## 11. Tests and Delivery
 
-### 11.7 Content and Language
+Required automated tests:
 
-- All user-facing text is in French.
-- Use concise, plain-language labels suitable for leadership users rather than
-  procurement or data-engineering jargon.
-- Dates use French formatting and explicitly show the year.
-- Deadlines show both the date and a relative label such as “12 jours restants”.
-- Preliminary impact analysis always includes the disclaimer “Estimation
-  préliminaire — non évalué par Elements Impact”.
-- Unknown values use “Non renseigné” or a more specific explanation.
+- Scoring rules and weighted-score calculation
+- BOAMP normalization for eForms, legacy, and missing-field records
+- Deduplication
+- API success, validation, timeout, and upstream failure using mocked BOAMP
+- OpenAI analysis success, missing-key, invalid-output, and timeout behavior
+  using a mocked SDK client
+- Frontend filtering, sorting, and ranking utilities
+- One frontend interaction covering controls and opening details
 
-### 11.8 Accessibility
+### Required root README
 
-Target WCAG 2.1 AA for the POC:
+Create or replace the repository-root `README.md` with a short global guide. It
+must describe how to run the complete project from a fresh checkout and include:
 
-- Sufficient text and control contrast
-- Visible keyboard focus
-- Semantic headings and landmarks
-- Proper form labels and validation messages
-- No color-only meaning
-- Accessible overlay behavior
-- Touch targets large enough for mobile use
-- Status and error changes announced appropriately to assistive technologies
+- Prerequisites: Python 3.12+, `uv`, Node.js, and npm
+- Backend installation and startup commands
+- Frontend installation and startup commands
+- The local backend and frontend URLs
+- Optional OpenAI setup using `OPENAI_API_KEY` and `OPENAI_MODEL`
+- Test, lint, and production-build commands
+- Installed HeroUI and Tailwind versions
+- HeroUI LLM documentation URLs consulted
+- Known POC limitations
 
-## 12. Non-Functional Requirements
+Keep the README operational and concise. Do not duplicate the product
+specification or architectural rationale.
 
-- BOAMP request timeout
-- Stable behavior with missing fields
-- No secrets required
-- Useful backend logging
-- Basic accessibility
-- Reasonable performance for the selected result limit
-
-## 13. Acceptance Criteria
-
-### Retrieval and Initial Ranking
-
-- Given BOAMP returns active service calls and irrelevant notices, when the
-  dashboard loads, then only normalized active candidates are returned and the
-  initial view prioritizes strong EA matches.
-- Given an award notice, expired call, or call without a deadline, when hard
-  filters run, then it is excluded from the default candidate set.
-
-### Filtering
-
-- Given a loaded list, when the user changes any filter, then visible results
-  and their count update without a BOAMP request.
-- Given filters produce no matches, then the interface shows a filter-specific
-  empty state and allows all filters to be reset.
-
-### Adjustable Ranking
-
-- Given loaded opportunities, when the user changes ranking weights, then
-  adjusted scores and ordering update immediately without a backend request.
-- Given ranking controls have changed, when the user restores defaults, then
-  default weights and default adjusted ordering return.
-- Given two calls have equal adjusted scores, then the call with the earlier
-  valid deadline appears first.
-
-### Explainability
-
-- Given an opportunity has positive and negative signals, then its detail view
-  shows dimension scores, matched reasons, penalties, concerns, and missing
-  information.
-- Score explanations correspond to deterministic rules and can be reproduced by
-  unit tests.
-
-### Details and Source Navigation
-
-- Given a result is opened, then all available normalized details are displayed
-  without raw JSON or literal null values.
-- Given a result contains BOAMP social or environmental criteria, then they are
-  labelled as procurement criteria and may contribute only as supporting
-  evidence to the preliminary impact-alignment score.
-- Given any result is opened, then its preliminary impact score, evidence,
-  confidence, and concerns are shown with the disclaimer “Estimation
-  préliminaire — non évalué par Elements Impact”.
-- Given a notice has no credible impact evidence, then it receives a neutral or
-  low-confidence impact-alignment result rather than being labelled negatively
-  impactful.
-- Closing the detail view preserves filters, ranking settings, sort mode, and
-  list position.
-- BOAMP and procurement-document links open the correct external source in a new
-  tab.
-
-### Resilience
-
-- Given BOAMP times out on initial load, then the user sees a clear retryable
-  upstream error.
-- Given a refresh fails after a successful load, then previous results remain
-  visible with a warning.
-- Given one BOAMP record is malformed, then valid records still load and the API
-  may report a partial-data warning.
-- Given optional nested eForms or legacy fields are absent, then normalization
-  succeeds with nullable or empty values.
-
-### Build and Run
-
-- The backend starts with the documented command and `/health` returns 200.
-- Backend tests pass without making live BOAMP requests.
-- The frontend lint and production build commands pass.
-- The frontend uses HeroUI v3.2.1, Tailwind CSS v4, and the Tailwind Vite plugin;
-  no HeroUI v2 package or API is present.
-- The frontend stylesheet imports `tailwindcss` before `@heroui/styles`.
-- The delivery notes identify the HeroUI LLM documentation files consulted by
-  the coding agent.
-- The dashboard is usable with keyboard-only navigation and at mobile, tablet,
-  and desktop viewport widths.
-- Filters, ranking controls, loading states, empty states, errors, and
-  opportunity details use accessible HeroUI primitives where suitable.
-- The complete application can be run locally using only the documented
-  installation and startup commands.
-
-## 14. Testing Expectations
-
-- Unit tests for scoring and normalization
-- Backend endpoint tests with mocked BOAMP responses
-- Unit tests for frontend filtering and weighted-ranking utilities
-- At least one frontend interaction test covering filter or ranking changes and
-  opening an opportunity detail view
-- Manual keyboard and responsive-layout checks
-- Frontend build and lint checks
-- Manual demo checklist
-
-## 15. Delivery Instructions
-
-- Preserve the supplied stack
-- Document commands to install and run both applications
-- Do not require external credentials
-- Update the README if needed
-- Keep the implementation focused on the POC
-- Record the installed HeroUI and Tailwind versions and the consulted HeroUI LLM
-  documentation URLs in the README or delivery notes
-
-## 16. Decisions and Future Improvements
-
-- Rationale for deterministic scoring in the POC
-- Potential semantic or LLM-based ranking
-- Persistence
-- Alerts
-- User feedback loops
-- Configurable relevance criteria
-- Integration with Elements Impact for a separate SWB-based impact assessment
+Future improvements, not part of implementation: persistence, alerts, user
+feedback, configurable scoring dictionaries, semantic ranking, and Elements
+Impact integration.
