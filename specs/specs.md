@@ -439,6 +439,12 @@ Configuration:
 Use the official OpenAI Python SDK, the Responses API, and Structured Outputs
 with a Pydantic response model.
 
+Consult the current official documentation before implementation:
+
+- `https://developers.openai.com/api/docs/guides/latest-model`
+- `https://developers.openai.com/api/docs/guides/structured-outputs`
+- `https://help.openai.com/en/articles/5112595-best-practices-for-api-key-safety`
+
 The AI analysis must return:
 
 - Concise opportunity summary
@@ -680,6 +686,22 @@ must describe how to run the complete project from a fresh checkout and include:
 
 Keep the README operational and concise. Do not duplicate the product
 specification or architectural rationale.
+
+At minimum, document these commands:
+
+```bash
+cd backend
+uv sync
+uv run uvicorn src.main:app --reload
+```
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Also document `uv run pytest`, `npm run lint`, and `npm run build`.
 
 Future improvements, not part of implementation: persistence, alerts, user
 feedback, configurable scoring dictionaries, semantic ranking, and Elements
